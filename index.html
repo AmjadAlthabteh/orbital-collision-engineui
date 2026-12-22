@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Orbital Collision — a spaceflight and orbital mechanics game.">
-<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=waitlist-20261222">
-<script defer src="game.js?v=waitlist-email-20261222"></script>
+<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=engine-video-20261222">
+<script defer src="game.js?v=engine-video-20261222"></script>
 </head>
 <body>
 <div id="space-preview" aria-hidden="true"></div><div id="universe" aria-label="Interactive 3D solar system"></div>
 <div class="vignette" aria-hidden="true"></div><div id="transition-curtain" aria-hidden="true"></div>
-<header id="header"><a class="identity" href="#" id="home-link"><span class="emblem" aria-hidden="true"></span><span>ORBITAL<br><small>COLLISION</small></span></a><nav><button data-panel="about">The engine</button><button data-panel="demo">Demo</button><button data-panel="waitlist">Waitlist</button></nav></header>
+<header id="header"><a class="identity" href="#" id="home-link"><span class="emblem" aria-hidden="true"></span><span>ORBITAL<br><small>COLLISION</small></span></a><nav><button data-panel="about">The engine</button><button data-panel="demo">Demo</button><button data-panel="video">Video</button><button data-panel="waitlist">Waitlist</button></nav></header>
 <main id="menu" aria-label="Main menu">
 <section class="simulation-heading" aria-label="Live simulation"><span class="simulation-dot"></span><div><h2>Planetary collision</h2><p id="sim-status">Gravitational approach</p></div></section>
 <div id="planet-a" class="body-label body-a"><span></span> Planet A <small>5.97 × 10²⁴ kg</small></div>
@@ -31,10 +31,18 @@
 <div id="touch-controls" aria-label="Touch flight controls"><div class="touch-pad"><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div><button data-key="Space">Thrust</button></div>
 </section>
 <div id="panel-backdrop" hidden>
-<section class="panel" id="about" hidden><button class="close" aria-label="Close">×</button><h2>The engine</h2><p>Orbital Collision is an interactive 3D space simulation built with C++ and OpenGL. Explore planetary orbits, Newtonian gravity, spacecraft trajectories and procedurally generated space. The homepage models mutual gravity between two planets and predicts their collision using numerical integration.</p><p>The browser beta puts you in command of a rescue craft in a small solar system.</p><p class="asset-credit">Planetary imagery adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0).</p><button class="play panel-play">Play Beta <span>↗</span></button></section>
-<section class="panel" id="demo" hidden><button class="close" aria-label="Close">×</button><h2>Gameplay demo</h2><div id="demo-video"><p>Take a cinematic flight through the beta solar system.</p></div><button class="secondary" id="tour-start">Watch live flythrough <span>→</span></button><button class="play panel-play">Experience the beta <span>↗</span></button></section>
+<section class="panel" id="about" hidden><button class="close" aria-label="Close">&times;</button><h2>The engine</h2><p>Orbital Collision is an interactive 3D space simulation built with C++ and OpenGL. Explore planetary orbits, Newtonian gravity, spacecraft trajectories and procedurally generated space. The homepage models mutual gravity between two planets and predicts their collision using numerical integration.</p><p>The browser beta puts you in command of a rescue craft in a small solar system.</p><p class="asset-credit">Planetary imagery adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0).</p><button class="play panel-play">Play Beta <span>↗</span></button></section>
+<section class="panel" id="demo" hidden><button class="close" aria-label="Close">&times;</button><h2>Gameplay demo</h2><div id="demo-video"><p>Take a cinematic flight through the beta solar system.</p></div><button class="secondary" id="tour-start">Watch live flythrough <span>→</span></button><button class="play panel-play">Experience the beta <span>↗</span></button></section>
+<section class="panel video-panel" id="video" hidden>
+  <button class="close" aria-label="Close video">&times;</button>
+  <h2>Engine footage</h2>
+  <video id="engine-video" controls playsinline muted preload="none" poster="assets/engine-demo-poster.jpg">
+    <source src="assets/engine-demo.mp4" type="video/mp4">
+    Your browser cannot play this video. <a href="assets/engine-demo.mp4">Open the recording</a>.
+  </video>
+</section>
 <section class="panel" id="waitlist" hidden>
-  <button class="close" aria-label="Close">?</button>
+  <button class="close" aria-label="Close">&times;</button>
   <h2>Join the waitlist</h2>
   <p>Get notified when the full Orbital Collision game launches.</p>
   <form id="waitlist-form" action="https://formsubmit.co/amjadsalthabteh@gmail.com" method="POST">

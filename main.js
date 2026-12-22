@@ -18,12 +18,14 @@ let transitionTime=0,transitionStart,transitionLook,launchCamera,launchDirection
 const curtain=id("transition-curtain");
 
 function closePanel(){
+  id("engine-video").pause();
   dialogue.hidden=true;
   dialogue.querySelectorAll(".panel").forEach(panel=>panel.hidden=true);
 }
 function openPanel(name){
   closePanel();dialogue.hidden=false;id(name).hidden=false;
   id(name).querySelector(".close").focus();
+  if(name==="video")id("engine-video").play().catch(()=>{});
 }
 document.querySelectorAll("[data-panel]").forEach(button=>button.addEventListener("click",()=>openPanel(button.dataset.panel)));
 document.querySelectorAll(".close").forEach(button=>button.addEventListener("click",closePanel));

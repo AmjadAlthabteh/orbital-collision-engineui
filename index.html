@@ -1,10 +1,10 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Orbital Collision — a spaceflight and orbital mechanics game.">
-<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css">
-<script defer src="game.js"></script>
+<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=collision-20261222">
+<script defer src="game.js?v=collision-20261222"></script>
 </head>
 <body>
 <div id="space-preview" aria-hidden="true"></div><div id="universe" aria-label="Interactive 3D solar system"></div>
@@ -40,11 +40,3 @@
 <p id="loading" role="status">Loading solar system…</p><aside id="compatibility" hidden aria-live="polite"><p id="compatibility-message"></p><button id="retry-webgl" type="button" hidden>Retry 3D rendering</button></aside>
 <script>addEventListener("pointermove",function(event){document.documentElement.style.setProperty("--space-x",((event.clientX/innerWidth-.5)*-24)+"px");document.documentElement.style.setProperty("--space-y",((event.clientY/innerHeight-.5)*-18)+"px");});</script></body>
 </html>
-
-
-
-
-
-
-
-

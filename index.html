@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Orbital Collision — a spaceflight and orbital mechanics game.">
-<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=title-serif-20261222">
+<meta name="description" content="voidbound — a spaceflight and orbital mechanics game.">
+<title>voidbound</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=title-serif-20261222">
 <script defer src="game.js?v=engine-video-20261222"></script>
 </head>
 <body>
 <div id="space-preview" aria-hidden="true"></div><div id="universe" aria-label="Interactive 3D solar system"></div>
 <div class="vignette" aria-hidden="true"></div><div id="transition-curtain" aria-hidden="true"></div>
-<header id="header"><a class="identity" href="#" id="home-link"><span class="emblem" aria-hidden="true"></span><span>ORBITAL<br><small>COLLISION</small></span></a><nav><button data-panel="about">The engine</button><button data-panel="demo">Demo</button><button data-panel="video">Video</button><button data-panel="waitlist">Waitlist</button></nav></header>
+<header id="header"><a class="identity" href="#" id="home-link"><span class="emblem" aria-hidden="true"></span><span>voidbound</span></a><nav><button data-panel="about">The engine</button><button data-panel="demo">Demo</button><button data-panel="video">Video</button><button data-panel="waitlist">Waitlist</button></nav></header>
 <main id="menu" aria-label="Main menu">
 <section class="simulation-heading" aria-label="Live simulation"><span class="simulation-dot"></span><div><h2>Planetary collision</h2><p id="sim-status">Gravitational approach</p></div></section>
 <div id="planet-a" class="body-label body-a"><span></span> Planet A <small>5.97 × 10²⁴ kg</small></div>
@@ -21,7 +21,7 @@
   <dl class="physics-readouts"><div><dt>Center-to-center distance</dt><dd id="sim-distance">42,000 km</dd></div><div><dt>Gravitational force</dt><dd id="sim-force">—</dd></div><div><dt>Relative velocity</dt><dd id="sim-speed">—</dd></div><div><dt>Predicted contact</dt><dd id="sim-time">—</dd></div></dl>
   <div class="math-footer"><span><i></i> Predicted trajectory</span><button id="sim-pause" type="button" aria-pressed="false">Pause</button><button id="sim-replay" type="button">Replay ↻</button></div>
 </div></aside>
-<div class="view-controls" aria-label="3D camera controls"><span>Drag to orbit · Right-drag to pan · Scroll to zoom · R to reset</span><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="reset-view" type="button" aria-label="Reset camera view" title="Reset view">↺</button></div><div class="menu-content"><h1>Orbital<br>Collision</h1><div class="menu-actions"><button class="play" id="play"><span class="triangle"></span> Play Beta <span class="arrow">↗</span></button><button class="secondary" data-panel="waitlist">Join the waitlist <span>→</span></button></div><p class="release">Full game · Available in two weeks</p></div>
+<div class="view-controls" aria-label="3D camera controls"><span>Drag to orbit · Right-drag to pan · Scroll to zoom · R to reset</span><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="reset-view" type="button" aria-label="Reset camera view" title="Reset view">↺</button></div><div class="menu-content"><h1>voidbound</h1><div class="menu-actions"><button class="play" id="play"><span class="triangle"></span> Play Beta <span class="arrow">↗</span></button><button class="secondary" data-panel="waitlist">Join the waitlist <span>→</span></button></div><p class="release">Full game · Available in two weeks</p></div>
 </main>
 <section id="hud" hidden aria-label="Flight instruments">
 <div class="hud-top"><div class="mission"><span class="indicator"></span><div><small>RESCUE MISSION</small><strong id="mission-status">Locate the stranded vessel</strong></div></div><button id="exit-game" class="instrument">Exit to menu</button></div>
@@ -31,7 +31,7 @@
 <div id="touch-controls" aria-label="Touch flight controls"><div class="touch-pad"><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div><button data-key="Space">Thrust</button></div>
 </section>
 <div id="panel-backdrop" hidden>
-<section class="panel" id="about" hidden><button class="close" aria-label="Close">&times;</button><h2>The engine</h2><p>Orbital Collision is an interactive 3D space simulation built with C++ and OpenGL. Explore planetary orbits, Newtonian gravity, spacecraft trajectories and procedurally generated space. The homepage models mutual gravity between two planets and predicts their collision using numerical integration.</p><p>The browser beta puts you in command of a rescue craft in a small solar system.</p><p class="asset-credit">Planetary imagery adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0).</p><button class="play panel-play">Play Beta <span>↗</span></button></section>
+<section class="panel" id="about" hidden><button class="close" aria-label="Close">&times;</button><h2>The engine</h2><p>voidbound is an interactive 3D space simulation built with C++ and OpenGL. Explore planetary orbits, Newtonian gravity, spacecraft trajectories and procedurally generated space. The homepage models mutual gravity between two planets and predicts their collision using numerical integration.</p><p>The browser beta puts you in command of a rescue craft in a small solar system.</p><p class="asset-credit">Planetary imagery adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0).</p><button class="play panel-play">Play Beta <span>↗</span></button></section>
 <section class="panel" id="demo" hidden><button class="close" aria-label="Close">&times;</button><h2>Gameplay demo</h2><div id="demo-video"><p>Take a cinematic flight through the beta solar system.</p></div><button class="secondary" id="tour-start">Watch live flythrough <span>→</span></button><button class="play panel-play">Experience the beta <span>↗</span></button></section>
 <section class="panel video-panel" id="video" hidden>
   <button class="close" aria-label="Close video">&times;</button>
@@ -44,18 +44,18 @@
 <section class="panel" id="waitlist" hidden>
   <button class="close" aria-label="Close">&times;</button>
   <h2>Join the waitlist</h2>
-  <p>Get notified when the full Orbital Collision game launches.</p>
+  <p>Get notified when the full voidbound game launches.</p>
   <form id="waitlist-form" action="https://formsubmit.co/765a9b6c924a498dbc3b8026a08868ef" method="POST">
-    <input type="hidden" name="_subject" value="New Orbital Collision waitlist signup">
+    <input type="hidden" name="_subject" value="New voidbound waitlist signup">
     <input type="hidden" name="_template" value="table">
-    <input type="hidden" name="_autoresponse" value="Thanks for joining the Orbital Collision waitlist! You are on the list for release updates. Follow the launch at https://www.orbitalcollision.dev/">
+    <input type="hidden" name="_autoresponse" value="Thanks for joining the voidbound waitlist! You are on the list for release updates. Follow the launch at https://www.orbitalcollision.dev/">
     <input type="hidden" name="_next" value="https://www.orbitalcollision.dev/waitlist-thanks.html">
     <input type="text" name="_honey" hidden tabindex="-1" autocomplete="off">
     <label for="waitlist-email">Email address</label>
     <input id="waitlist-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com">
     <label for="waitlist-phone">Phone number</label>
     <input id="waitlist-phone" type="tel" name="phone" required minlength="7" maxlength="25" autocomplete="tel" placeholder="+1 555 123 4567">
-    <p class="waitlist-consent">By joining, you agree to receive email updates about Orbital Collision. Your submission is processed by FormSubmit.</p>
+    <p class="waitlist-consent">By joining, you agree to receive email updates about voidbound. Your submission is processed by FormSubmit.</p>
     <button class="play" type="submit">Join waitlist <span>?</span></button>
   </form>
 </section>

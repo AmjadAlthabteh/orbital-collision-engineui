@@ -1,853 +1,361 @@
-// ============================================================================
-// MULTI-PLANETARY ORBITAL COLLISION PREDICTION SYSTEM
-// ============================================================================
-// Real orbital mechanics for Earth, Mars, Venus, Jupiter, and Moon
-// Built for engineering analysis and space traffic management
+﻿import { THREE, createUniverse, createRenderer } from "./scene.js";
+import { createShowcase } from "./showcase.js";
+import { loadTextures } from "./materials.js";
+import { createFallback } from "./fallback.js";
 
-// Gravitational constant (m^3 kg^-1 s^-2)
-const G = 6.674e-11;
+const config={demoUrl:"",waitlistUrl:""};
+const id=name=>document.getElementById(name);
+const keys=new Set();
+const pointer=new THREE.Vector2();
+const position=new THREE.Vector3(0,0,26),velocity=new THREE.Vector3();
+const forward=new THREE.Vector3(),right=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+const acceleration=new THREE.Vector3(),offset=new THREE.Vector3();
+const cameraGoal=new THREE.Vector3(),lookGoal=new THREE.Vector3(),projected=new THREE.Vector3();
+const dialogue=id("panel-backdrop"),hud=id("hud"),result=id("result");
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let world,showcase,renderer,textures,mode="menu",yaw=0,pitch=0,elapsed=0,previous=0,accumulator=0,frames=0;
+let transitionTime=0,transitionStart,transitionLook,launchCamera,launchDirection,flightStart,touch=null,worldLoading=false,frameHandle=0,switching=false;
+const curtain=id("transition-curtain");
 
-// Planet data - accurate mass, radius, colors
-const PLANETS = {
-    earth: {
-        name: 'Earth',
-        mass: 5.972e24,      // kg
-        radius: 6371,        // km
-        color: 0x1a4a8a,     // ocean blue
-        atmColor: 0x2a5a9a
-    },
-    mars: {
-        name: 'Mars',
-        mass: 6.417e23,      // kg
-        radius: 3389.5,      // km
-        color: 0xcd5c5c,     // rust red
-        atmColor: 0xdd6c6c
-    },
-    venus: {
-        name: 'Venus',
-        mass: 4.867e24,      // kg
-        radius: 6051.8,      // km
-        color: 0xffa500,     // orange
-        atmColor: 0xffb520
-    },
-    jupiter: {
-        name: 'Jupiter',
-        mass: 1.898e27,      // kg
-        radius: 69911,       // km
-        color: 0xdaa520,     // goldenrod
-        atmColor: 0xeab530
-    },
-    moon: {
-        name: 'Moon',
-        mass: 7.342e22,      // kg
-        radius: 1737.4,      // km
-        color: 0x8a8a8a,     // gray
-        atmColor: 0x9a9a9a
+function closePanel(){
+  dialogue.hidden=true;
+  dialogue.querySelectorAll(".panel").forEach(panel=>panel.hidden=true);
+}
+function openPanel(name){
+  closePanel();dialogue.hidden=false;id(name).hidden=false;
+  id(name).querySelector(".close").focus();
+}
+document.querySelectorAll("[data-panel]").forEach(button=>button.addEventListener("click",()=>openPanel(button.dataset.panel)));
+document.querySelectorAll(".close").forEach(button=>button.addEventListener("click",closePanel));
+dialogue.addEventListener("click",event=>{if(event.target===dialogue)closePanel();});
+if(config.demoUrl){
+  id("tour-start").hidden=true;
+  const video=document.createElement("video");video.src=config.demoUrl;video.controls=true;video.playsInline=true;
+  id("demo-video").replaceChildren(video);
+}
+id("waitlist-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const status=id("waitlist-status");
+  if(!config.waitlistUrl){status.textContent="Waitlist registration will open once the launch service is connected.";return;}
+  const button=event.currentTarget.querySelector("button");button.disabled=true;
+  try{
+    const response=await fetch(config.waitlistUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:id("email").value.trim()})});
+    if(!response.ok)throw new Error("Registration failed");
+    status.textContent="You're on the waitlist!";id("email").value="";
+  }catch{status.textContent="Registration failed. Please try again.";}
+  finally{button.disabled=false;}
+});
+id("math-toggle").addEventListener("click",()=>{
+  const button=id("math-toggle"),content=id("math-content"),collapsed=!content.hidden;
+  content.hidden=collapsed;button.setAttribute("aria-expanded",String(!collapsed));
+  button.setAttribute("aria-label",collapsed?"Expand gravity panel":"Collapse gravity panel");
+  button.textContent=collapsed?"+":"−";button.closest(".math-panel").classList.toggle("collapsed",collapsed);
+});
+id("zoom-in").addEventListener("click",()=>showcase?.zoom(.78));
+id("zoom-out").addEventListener("click",()=>showcase?.zoom(1.28));
+id("reset-view").addEventListener("click",()=>showcase?.reset());
+id("retry-webgl").addEventListener("click",()=>location.reload());
+function showCompatibility(message,retry=false){
+  id("compatibility-message").textContent=message;id("compatibility").hidden=false;id("retry-webgl").hidden=!retry;
+}
+function direction(){
+  forward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).normalize();
+  right.crossVectors(forward,up).normalize();
+}
+function reset(){
+  keys.clear();position.set(0,0,26);velocity.set(0,0,-2);yaw=0;pitch=Math.atan2(1,87);accumulator=0;frames=0;direction();
+  world.ship.position.copy(position);world.ship.rotation.set(0,0,0);
+  world.ship.visible=true;world.trajectory.visible=true;world.lines.forEach(line=>line.visible=true);
+  id("mission-status").textContent="Locate the stranded vessel";id("flight-warning").textContent="";result.hidden=true;
+}
+function launch(){
+  if(mode!=="menu"||!showcase)return;
+  if(!world){loadWorld(launch);return;}
+  closePanel();reset();mode="launch";transitionTime=0;
+  launchCamera=showcase.camera.clone();
+  transitionStart=launchCamera.position.clone();
+  launchDirection=new THREE.Vector3();launchCamera.getWorldDirection(launchDirection);
+  flightStart=transitionStart.clone().addScaledVector(launchDirection,18);
+  for(const body of world.bodies){
+    const separation=flightStart.clone().sub(body.position);
+    if(separation.length()<body.radius+4){
+      if(separation.lengthSq()<.001)separation.set(0,0,1);
+      flightStart.copy(body.position).add(separation.setLength(body.radius+4));
     }
-};
-
-// Current state
-let currentPlanet = 'earth';
-let scene, camera, renderer, controls;
-let planetMesh, satellites = [], debris = [];
-let running = false;
-let time = 0;
-let speed = 1.0;
-let collisions = [];
-let particles = [];
-let dangerZoneMesh = null;
-let showTrails = true;
-let showDangerZone = false;
-
-// Configurable parameters
-let altMin = 400;
-let altMax = 30000;
-let inclinationRange = 180;
-let eccentricity = 0.0;
-let collisionThreshold = 3000;  // km
-let predictionWindow = 5;        // minutes
-
-// ============================================================================
-// INITIALIZATION
-// ============================================================================
-
-function init() {
-    setupScene();
-    createPlanet();
-    createStars();
-    createDangerZone();
-    createObjects();
-    setupControls();
-    updatePlanetInfo();
-    updatePhysicsCalculations();
-    animate();
-    updateUI();
+  }
+  transitionLook=flightStart.clone().addScaledVector(launchDirection,40);
+  document.body.classList.add("in-game");
 }
-
-// ============================================================================
-// SCENE SETUP
-// ============================================================================
-
-function setupScene() {
-    const container = document.querySelector('.canvas-section');
-    const canvas = document.getElementById('canvas');
-
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x000000);
-
-    camera = new THREE.PerspectiveCamera(
-        50,
-        container.clientWidth / container.clientHeight,
-        1,
-        50000
-    );
-    camera.position.set(400, 250, 400);
-
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
-
-    // OrbitControls - full mouse interaction
-    controls = new THREE.OrbitControls(camera, canvas);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.minDistance = 50;
-    controls.maxDistance = 5000;
-
-    // Window resize handling
-    window.addEventListener('resize', () => {
-        camera.aspect = container.clientWidth / container.clientHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(container.clientWidth, container.clientHeight);
-    });
-
-    // Lighting setup
-    scene.add(new THREE.AmbientLight(0x404040, 1));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-    sun.position.set(500, 300, 400);
-    scene.add(sun);
+function exit(){
+  if(!world)return;
+  mode="menu";keys.clear();hud.hidden=true;result.hidden=true;id("tour").hidden=true;curtain.style.opacity=0;
+  world.ship.visible=false;world.trajectory.visible=false;world.lines.forEach(line=>line.visible=false);
+  document.body.classList.remove("in-game");
+  if(document.pointerLockElement)document.exitPointerLock();
 }
-
-function createPlanet() {
-    // Remove old planet if exists
-    if (planetMesh) {
-        scene.remove(planetMesh);
+function restart(){
+  if(!world)return;
+  reset();mode="game";hud.hidden=false;chase(1,true);
+}
+id("play").addEventListener("click",launch);
+function startTour(){if(mode!=="menu"||!showcase)return;if(!world){loadWorld(startTour);return;}closePanel();mode="tour";transitionTime=0;document.body.classList.add("in-game");id("tour").hidden=false;}
+id("tour-start").addEventListener("click",startTour);
+id("tour-exit").addEventListener("click",exit);
+document.querySelectorAll(".panel-play").forEach(button=>button.addEventListener("click",launch));
+id("exit-game").addEventListener("click",exit);
+id("result-menu").addEventListener("click",exit);
+id("home-link").addEventListener("click",event=>{event.preventDefault();closePanel();if(mode!=="menu")exit();});
+id("restart").addEventListener("click",restart);id("try-again").addEventListener("click",restart);
+const flightKeys=new Set(["KeyW","KeyA","KeyS","KeyD","Space"]);
+window.addEventListener("keydown",event=>{
+  if(event.code==="Escape"){
+    if(!dialogue.hidden)closePanel();else if((mode==="game"&&!document.pointerLockElement)||mode==="tour")exit();
+    return;
+  }
+  if(mode==="menu"&&event.code==="KeyR"&&!["INPUT","TEXTAREA"].includes(document.activeElement?.tagName)){showcase?.reset();return;} if(mode!=="game")return; if(event.code==="KeyR"){restart();return;}
+  if(flightKeys.has(event.code)){event.preventDefault();keys.add(event.code);}
+});
+window.addEventListener("keyup",event=>keys.delete(event.code));
+window.addEventListener("blur",()=>keys.clear());
+document.addEventListener("visibilitychange",()=>{if(document.hidden)keys.clear();});
+document.querySelectorAll("[data-key]").forEach(button=>{
+  button.addEventListener("pointerdown",event=>{event.preventDefault();button.setPointerCapture(event.pointerId);keys.add(button.dataset.key);});
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(type,()=>keys.delete(button.dataset.key));
+});
+window.addEventListener("pointermove",event=>{
+  pointer.set(event.clientX/innerWidth*2-1,event.clientY/innerHeight*2-1);
+  if(mode!=="game")return;
+  if(event.pointerType==="touch"){
+    if(!touch||touch.id!==event.pointerId)return;
+    yaw+=(event.clientX-touch.x)*.004;pitch-=(event.clientY-touch.y)*.004;
+    touch.x=event.clientX;touch.y=event.clientY;
+  }else{
+    yaw+=event.movementX*.0025;pitch-=event.movementY*.0025;
+  }
+  pitch=THREE.MathUtils.clamp(pitch,-1.35,1.35);
+});
+function gravityAt(point,out){
+  out.set(0,0,0);
+  for(const body of world.bodies){
+    offset.subVectors(body.position,point);
+    const distanceSquared=Math.max(offset.lengthSq(),body.radius*body.radius*.7);
+    out.addScaledVector(offset.normalize(),body.mu/distanceSquared);
+  }
+  return out;
+}
+function collision(point,future=0){
+  for(const body of world.bodies)if(point.distanceToSquared(body.position)<(body.radius+1.1)**2)return "Planetary impact";
+  for(const asteroid of world.asteroids){ const angle=asteroid.angle+future*asteroid.speed; const dx=point.x-(23+Math.cos(angle)*asteroid.r),dy=point.y-asteroid.height,dz=point.z-(-70+Math.sin(angle)*asteroid.r); if(dx*dx+dy*dy+dz*dz<(asteroid.radius+1.05)**2)return "Asteroid collision"; }
+  return null;
+}
+function finish(success,reason){
+  mode="result";keys.clear();world.trajectory.visible=false;
+  id("mission-status").textContent=success?"Rescue complete":"Spacecraft lost";
+  id("result-title").textContent=success?"Rescue complete":"Mission failed";
+  id("result-detail").textContent=success?"You reached the stranded vessel. All crew members are safe.":reason+". Restart the mission to try again.";
+  result.hidden=false;if(document.pointerLockElement)document.exitPointerLock();
+}
+const shipOrientation=new THREE.Quaternion(),shipAxis=new THREE.Vector3(0,0,-1);
+function physics(dt){
+  direction();gravityAt(position,acceleration);
+  if(keys.has("KeyW"))acceleration.addScaledVector(forward,11);
+  if(keys.has("KeyS"))acceleration.addScaledVector(forward,-11);
+  if(keys.has("KeyA"))acceleration.addScaledVector(right,-9);
+  if(keys.has("KeyD"))acceleration.addScaledVector(right,9);
+  if(keys.has("Space"))acceleration.addScaledVector(forward,20);
+  velocity.addScaledVector(acceleration,dt).multiplyScalar(Math.exp(-.085*dt));
+  if(velocity.length()>48)velocity.setLength(48);
+  position.addScaledVector(velocity,dt);
+  const impact=collision(position);
+  if(impact){finish(false,impact);return;}
+  if(position.distanceTo(world.target.position)<4.3){finish(true);return;}
+  if(position.length()>600){finish(false,"Lost beyond the rescue sector");return;}
+  world.ship.position.copy(position);
+  shipOrientation.setFromUnitVectors(shipAxis,forward);
+  world.ship.quaternion.slerp(shipOrientation,Math.min(1,dt*12));
+}
+const predictionPosition=new THREE.Vector3(),predictionVelocity=new THREE.Vector3(),predictionGravity=new THREE.Vector3();
+function predict(){
+  predictionPosition.copy(position);predictionVelocity.copy(velocity);
+  const positions=world.trajectory.geometry.attributes.position;
+  let hit=false,count=0;
+  for(let i=0;i<positions.count;i++){
+    positions.setXYZ(i,predictionPosition.x,predictionPosition.y,predictionPosition.z);count++;
+    if(i>1&&collision(predictionPosition,i*.13)){hit=true;break;}
+    gravityAt(predictionPosition,predictionGravity);
+    predictionVelocity.addScaledVector(predictionGravity,.13).multiplyScalar(Math.exp(-.085*.13));
+    predictionPosition.addScaledVector(predictionVelocity,.13);
+  }
+  positions.needsUpdate=true;world.trajectory.geometry.setDrawRange(0,count);
+  world.trajectory.material.color.set(hit?0xe8a078:0x83c1df);
+  id("flight-warning").textContent=hit?"PREDICTED COLLISION — ADJUST COURSE":"";
+}
+function chaseGoals(){
+  direction();cameraGoal.copy(position).addScaledVector(forward,-8).addScaledVector(up,3.2);
+  lookGoal.copy(position).addScaledVector(forward,20);
+}
+function chase(dt,snap=false){
+  chaseGoals();world.camera.position.lerp(cameraGoal,snap?1:1-Math.exp(-dt*8));world.camera.lookAt(lookGoal);
+}
+const targetDirection=new THREE.Vector3(),cameraDirection=new THREE.Vector3();
+function updateHUD(){
+  id("velocity").innerHTML=velocity.length().toFixed(1)+" <span>m/s</span>";
+  const distance=position.distanceTo(world.target.position);
+  id("distance").innerHTML=Math.round(distance)+" <span>m</span>";
+  id("mission-status").textContent=distance<15?"Approach the stranded vessel":"Locate the stranded vessel";
+  projected.copy(world.target.position).project(world.camera);
+  targetDirection.subVectors(world.target.position,world.camera.position);world.camera.getWorldDirection(cameraDirection);
+  const behind=targetDirection.dot(cameraDirection)<0;
+  if(behind){projected.x=-projected.x;projected.y=-projected.y;}
+  const marker=id("target-marker");
+  marker.style.left=THREE.MathUtils.clamp((projected.x*.5+.5)*innerWidth,35,innerWidth-35)+"px";
+  marker.style.top=THREE.MathUtils.clamp((-projected.y*.5+.5)*innerHeight,85,innerHeight-115)+"px";
+  marker.querySelector("small").textContent=behind?"TURN TO RESCUE":"RESCUE · "+Math.round(distance)+" m";
+}
+function updateUniverse(dt){
+  for(const body of world.bodies){body.mesh.rotation.y+=dt*.025;if(body.clouds)body.clouds.rotation.y+=dt*.033;}
+  const angle=elapsed*.021+.6;
+  world.moon.position.set(43+Math.cos(angle)*38,12+Math.sin(angle)*4,-74+Math.sin(angle)*38);
+  for(const [index,asteroid] of world.asteroids.entries()){ asteroid.angle+=dt*asteroid.speed;
+    asteroid.mesh.position.set(23+Math.cos(asteroid.angle)*asteroid.r,asteroid.height,-70+Math.sin(asteroid.angle)*asteroid.r);
+    asteroid.mesh.rotation.x+=dt*.08;asteroid.mesh.rotation.y+=dt*.13;asteroid.mesh.updateMatrix();world.asteroidField.setMatrixAt(index,asteroid.mesh.matrix);
+  }
+  world.asteroidField.instanceMatrix.needsUpdate=true;world.target.rotation.y+=dt*.12;
+}
+const transitionTarget=new THREE.Vector3();
+function schedule(){frameHandle=requestAnimationFrame(animate);}
+function animate(time){
+  if(switching)return;
+  const realDelta=previous?(time-previous)/1000:0,dt=Math.min(.1,realDelta);
+  previous=time;elapsed+=dt;
+  if(mode==="menu"){
+    showcase.update(realDelta,pointer,reduced);renderer.render(showcase.scene,showcase.camera);schedule();return;
+  }
+  updateUniverse(dt);
+  const camera=world.camera;
+  if(mode==="tour"){
+    transitionTime+=realDelta;
+    const t=Math.min(1,transitionTime/18),angle=t*1.15-.75;
+    cameraGoal.set(43+Math.sin(angle)*110,12+Math.sin(t*Math.PI)*19,-74+Math.cos(angle)*110);
+    camera.position.lerp(cameraGoal,1-Math.exp(-dt*1.2));camera.lookAt(43,-7,-74);
+    if(t===1)exit();
+  }else if(mode==="launch"){
+    transitionTime+=realDelta;
+    const t=Math.min(1,transitionTime/(reduced?.25:2.9));
+    if(t<.30){
+      const phase=t/.30;
+      launchCamera.position.copy(transitionStart).addScaledVector(launchDirection,18*phase**3);
+      launchCamera.fov=showcase.camera.fov+phase*13;launchCamera.updateProjectionMatrix();
+      curtain.style.opacity=THREE.MathUtils.smoothstep(phase,0,.78);
+      renderer.render(showcase.scene,launchCamera);schedule();return;
     }
-
-    const planetData = PLANETS[currentPlanet];
-    const radius = planetData.radius * 0.01;
-
-    const geo = new THREE.SphereGeometry(radius, 64, 64);
-    const mat = new THREE.MeshPhongMaterial({
-        color: planetData.color,
-        shininess: 15
-    });
-    planetMesh = new THREE.Mesh(geo, mat);
-    scene.add(planetMesh);
-
-    // Equator reference line
-    const points = [];
-    for (let i = 0; i <= 128; i++) {
-        const angle = (i / 128) * Math.PI * 2;
-        points.push(new THREE.Vector3(
-            Math.cos(angle) * radius,
-            0,
-            Math.sin(angle) * radius
-        ));
+    const phase=(t-.30)/.70,ease=phase*phase*(3-2*phase);
+    chaseGoals();camera.position.copy(flightStart).lerp(cameraGoal,ease);
+    transitionTarget.copy(transitionLook).lerp(lookGoal,ease);camera.lookAt(transitionTarget);
+    camera.fov=57+Math.sin(phase*Math.PI)*15;camera.updateProjectionMatrix();
+    curtain.style.opacity=1-THREE.MathUtils.smoothstep(phase,0,.42);
+    if(t===1){camera.fov=57;camera.updateProjectionMatrix();mode="game";hud.hidden=false;renderer.domElement.focus();curtain.style.opacity=0;}
+  }else if(mode==="game"){
+    accumulator+=dt;
+    while(accumulator>=1/120&&mode==="game"){physics(1/120);accumulator-=1/120;}
+    if(mode==="game"){chase(dt);updateHUD();if(++frames%5===0)predict();}
+  }
+  if(renderer.isFallback)renderer.renderWorld(world,camera);else renderer.render(world.scene,camera);schedule();
+}
+function loadWorld(callback){
+  if(worldLoading)return;
+  worldLoading=true;
+  id("loading").hidden=false;
+  id("loading").textContent="Preparing flight…";
+  requestAnimationFrame(()=>setTimeout(async()=>{ try{ if(!textures)textures=await loadTextures(); world=createUniverse(id("universe"),renderer,textures);
+      world.camera.position.set(-16,10,53);world.camera.lookAt(17,0,-64);
+      id("loading").hidden=true;callback();
+    }catch(error){
+      console.error(error);id("loading").textContent="The flight engine could not initialize. Please retry.";
+    }finally{worldLoading=false;}
+  },40));
+}
+function bindCanvas(){
+  const canvas=renderer.domElement;canvas.tabIndex=0;
+  const orbitPointers=new Map();
+  canvas.addEventListener("contextmenu",event=>{if(mode==="menu")event.preventDefault();});
+  canvas.addEventListener("dblclick",event=>{if(mode==="menu")showcase.focus(event.clientX,event.clientY);});
+  canvas.addEventListener("wheel",event=>{
+    if(mode!=="menu")return;
+    event.preventDefault();
+    const units=event.deltaMode===1?16:event.deltaMode===2?innerHeight:1;
+    showcase.zoom(Math.exp(THREE.MathUtils.clamp(event.deltaY*units,-300,300)*.0018),event.clientX,event.clientY);
+  },{passive:false});
+  canvas.addEventListener("pointermove",event=>{
+    if(mode!=="menu"||!orbitPointers.has(event.pointerId))return;
+    const previousPoint=orbitPointers.get(event.pointerId);
+    const other=[...orbitPointers.entries()].find(([id])=>id!==event.pointerId)?.[1];
+    if(other){
+      const previousDistance=Math.hypot(previousPoint.x-other.x,previousPoint.y-other.y);
+      const nextDistance=Math.hypot(event.clientX-other.x,event.clientY-other.y);
+      if(previousDistance>0&&nextDistance>0)showcase.zoom(previousDistance/nextDistance);
+      showcase.pan((event.clientX-previousPoint.x)*.45,(event.clientY-previousPoint.y)*.45);
+    }else if(previousPoint.button===2)showcase.pan(event.clientX-previousPoint.x,event.clientY-previousPoint.y);
+    else showcase.orbit(event.clientX-previousPoint.x,event.clientY-previousPoint.y);
+    orbitPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,button:previousPoint.button});
+  });
+  canvas.addEventListener("pointerdown",event=>{
+    if(mode==="menu"){
+      if(event.button!==0&&event.button!==2&&event.pointerType!=="touch")return;
+      if(!orbitPointers.size)showcase.setDragging(true);
+      orbitPointers.set(event.pointerId,{x:event.clientX,y:event.clientY,button:event.button});
+      canvas.setPointerCapture(event.pointerId);canvas.classList.add("orbit-dragging");
+      return;
     }
-    const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
-    const lineMat = new THREE.LineBasicMaterial({
-        color: 0x444444,
-        transparent: true,
-        opacity: 0.3
-    });
-    const line = new THREE.Line(lineGeo, lineMat);
-    planetMesh.add(line);
-}
-
-function createStars() {
-    const geo = new THREE.BufferGeometry();
-    const verts = [];
-    for (let i = 0; i < 4000; i++) {
-        verts.push(
-            (Math.random() - 0.5) * 8000,
-            (Math.random() - 0.5) * 8000,
-            (Math.random() - 0.5) * 8000
-        );
+    if(mode!=="game")return;
+    if(event.pointerType==="touch"){touch={id:event.pointerId,x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);}
+    else if(canvas.requestPointerLock&&!document.pointerLockElement){
+      const promise=canvas.requestPointerLock();if(promise?.catch)promise.catch(()=>{});
     }
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    const mat = new THREE.PointsMaterial({
-        color: 0xffffff,
-        size: 1.5,
-        transparent: true,
-        opacity: 0.6
-    });
-    scene.add(new THREE.Points(geo, mat));
+  });
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,event=>{
+    touch=null;orbitPointers.delete(event.pointerId);
+    if(!orbitPointers.size){showcase.setDragging(false);canvas.classList.remove("orbit-dragging");}
+  });
+  if(!renderer.isFallback)canvas.addEventListener("webglcontextlost",event=>{event.preventDefault();startFallback("The WebGL context was lost.");});
 }
-
-// ============================================================================
-// ORBITAL OBJECTS
-// ============================================================================
-
-function createObjects() {
-    clearObjects();
-
-    const satCount = parseInt(document.getElementById('sat-slider').value);
-    const debCount = parseInt(document.getElementById('deb-slider').value);
-
-    // Create satellites with configured parameters
-    for (let i = 0; i < satCount; i++) {
-        satellites.push(createSatellite());
-    }
-
-    // Create debris
-    for (let i = 0; i < debCount; i++) {
-        debris.push(createDebris());
-    }
-
-    updateUI();
-    updatePhysicsCalculations();
+function begin(){
+  bindCanvas();showcase.update(0,pointer,reduced);renderer.render(showcase.scene,showcase.camera);
+  document.body.classList.add("scene-ready");id("loading").hidden=true;previous=0;switching=false;schedule();
 }
-
-function createSatellite() {
-    const planetData = PLANETS[currentPlanet];
-
-    // Use user-configured altitude range
-    const altitude = altMin + Math.random() * (altMax - altMin);
-    const radius = (planetData.radius + altitude) * 0.01;
-
-    // Use user-configured inclination range
-    const maxIncl = inclinationRange * Math.PI / 180;
-    const inclination = (Math.random() * 2 - 1) * (maxIncl / 2);
-
-    const raan = Math.random() * Math.PI * 2;
-    const angle = Math.random() * Math.PI * 2;
-
-    // Satellite mesh (white dot with glow)
-    const geo = new THREE.SphereGeometry(0.8, 8, 8);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const mesh = new THREE.Mesh(geo, mat);
-    scene.add(mesh);
-
-    // Trail line for satellite
-    const trailGeo = new THREE.BufferGeometry();
-    const trailPositions = new Float32Array(100 * 3); // 100 points
-    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
-    const trailMat = new THREE.LineBasicMaterial({
-        color: 0x00ffff,
-        transparent: true,
-        opacity: 0.3,
-        linewidth: 1
-    });
-    const trailLine = new THREE.Line(trailGeo, trailMat);
-    trailLine.visible = showTrails;
-    scene.add(trailLine);
-
-    // Orbital path line
-    const orbitPoints = [];
-    for (let i = 0; i <= 64; i++) {
-        const a = (i / 64) * Math.PI * 2;
-        const x = radius * Math.cos(a);
-        const z = radius * Math.sin(a);
-        const y1 = -z * Math.sin(inclination);
-        const z1 = z * Math.cos(inclination);
-        const x2 = x * Math.cos(raan) - y1 * Math.sin(raan);
-        const y2 = x * Math.sin(raan) + y1 * Math.cos(raan);
-        orbitPoints.push(new THREE.Vector3(x2, y2, z1));
-    }
-    const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
-    const orbitMat = new THREE.LineBasicMaterial({
-        color: 0x333333,
-        transparent: true,
-        opacity: 0.15
-    });
-    const orbitLine = new THREE.Line(orbitGeo, orbitMat);
-    scene.add(orbitLine);
-
-    // Calculate orbital velocity using vis-viva equation
-    const r = (planetData.radius + altitude) * 1000;  // meters
-    const velocity = Math.sqrt((G * planetData.mass) / r) / 1000;  // km/s
-
-    // Calculate orbital period
-    const period = (2 * Math.PI * Math.sqrt(Math.pow(r, 3) / (G * planetData.mass))) / 60;  // minutes
-    const angularVel = (2 * Math.PI) / (period * 60);  // rad/s
-
-    return {
-        type: 'sat',
-        mesh,
-        orbitLine,
-        trailLine,
-        trailHistory: [],
-        radius,
-        inclination,
-        raan,
-        angle,
-        velocity,
-        period,
-        angularVel,
-        altitude
-    };
+async function startFallback(reason){
+  if(switching)return;
+  switching=true;cancelAnimationFrame(frameHandle);
+  if(showcase)showcase.dispose?.();
+  if(renderer&&!renderer.isFallback)renderer.dispose();
+  mode="menu";world=null;keys.clear();hud.hidden=true;result.hidden=true;id("tour").hidden=true;
+  document.body.classList.remove("in-game","scene-ready");curtain.style.opacity=0;
+  showCompatibility(reason+" Compatibility mode supports the live simulation and Play Beta with simplified graphics. Enable browser graphics acceleration and retry for full visual quality.",true);
+  try{
+    const compatible=await createFallback(id("universe"));renderer=compatible.renderer;showcase=compatible.showcase;
+    begin();
+  }catch(error){
+    console.error(error);id("loading").hidden=true;
+    showCompatibility("WebGL 2 and the interactive fallback could not initialize. The static preview is available. Enable graphics acceleration and retry.",true);
+  }
 }
-
-function createDebris() {
-    const planetData = PLANETS[currentPlanet];
-
-    // Debris can be at wider altitude range
-    const altitude = 200 + Math.random() * (altMax * 1.3);
-    const radius = (planetData.radius + altitude) * 0.01;
-    const inclination = (Math.random() * 180 - 90) * Math.PI / 180;
-    const raan = Math.random() * Math.PI * 2;
-    const angle = Math.random() * Math.PI * 2;
-
-    // Debris mesh (red dot, smaller)
-    const geo = new THREE.SphereGeometry(0.4, 6, 6);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xcc4444 });
-    const mesh = new THREE.Mesh(geo, mat);
-    scene.add(mesh);
-
-    // Physics calculations
-    const r = (planetData.radius + altitude) * 1000;
-    const velocity = Math.sqrt((G * planetData.mass) / r) / 1000;
-    const period = (2 * Math.PI * Math.sqrt(Math.pow(r, 3) / (G * planetData.mass))) / 60;
-    const angularVel = (2 * Math.PI) / (period * 60);
-
-    return {
-        type: 'deb',
-        mesh,
-        radius,
-        inclination,
-        raan,
-        angle,
-        velocity,
-        period,
-        angularVel,
-        altitude
-    };
+async function initialize(){
+  try{
+    renderer=createRenderer(id("universe"));
+    textures=await loadTextures();
+    const maxAnisotropy=renderer.capabilities.getMaxAnisotropy();
+    for(const texture of Object.values(textures))texture.anisotropy=Math.min(texture.anisotropy,maxAnisotropy);
+    showcase=createShowcase(textures,renderer.isSoftwareRenderer);
+    if(renderer.isSoftwareRenderer)showCompatibility("Software WebGL rendering · reduced graphics quality. Enable hardware acceleration for the best performance.");
+    begin();
+  }catch(error){
+    console.error(error);await startFallback("WebGL 2 could not initialize.");
+  }
 }
+window.addEventListener("resize",()=>{
+  if(!renderer||!showcase)return;
+  if(world){world.camera.aspect=innerWidth/innerHeight;world.camera.updateProjectionMatrix();}
+  showcase.camera.aspect=innerWidth/innerHeight;showcase.camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});
+requestAnimationFrame(()=>initialize());
 
-function clearObjects() {
-    satellites.forEach(s => {
-        scene.remove(s.mesh);
-        if (s.orbitLine) scene.remove(s.orbitLine);
-        if (s.trailLine) scene.remove(s.trailLine);
-    });
-    debris.forEach(d => scene.remove(d.mesh));
-    satellites = [];
-    debris = [];
-
-    // Remove collision visualization lines
-    scene.children.filter(c => c.userData.collision).forEach(c => scene.remove(c));
-
-    // Remove particles
-    particles.forEach(p => scene.remove(p.mesh));
-    particles = [];
-}
-
-function updatePosition(obj) {
-    // Calculate 3D position from Keplerian elements
-    const x = obj.radius * Math.cos(obj.angle);
-    const z = obj.radius * Math.sin(obj.angle);
-    const y1 = -z * Math.sin(obj.inclination);
-    const z1 = z * Math.cos(obj.inclination);
-    const x2 = x * Math.cos(obj.raan) - y1 * Math.sin(obj.raan);
-    const y2 = x * Math.sin(obj.raan) + y1 * Math.cos(obj.raan);
-    obj.mesh.position.set(x2, y2, z1);
-
-    // Update trail for satellites
-    if (obj.type === 'sat' && obj.trailLine) {
-        obj.trailHistory.push(obj.mesh.position.clone());
-        if (obj.trailHistory.length > 100) {
-            obj.trailHistory.shift();
-        }
-        const positions = obj.trailLine.geometry.attributes.position;
-        for (let i = 0; i < 100; i++) {
-            if (i < obj.trailHistory.length) {
-                const p = obj.trailHistory[i];
-                positions.setXYZ(i, p.x, p.y, p.z);
-            } else {
-                positions.setXYZ(i, x2, y2, z1);
-            }
-        }
-        positions.needsUpdate = true;
-    }
-}
-
-// ============================================================================
-// PARTICLE EXPLOSION SYSTEM
-// ============================================================================
-
-function createExplosion(position) {
-    const particleCount = 30;
-    for (let i = 0; i < particleCount; i++) {
-        const geo = new THREE.SphereGeometry(0.3, 4, 4);
-        const mat = new THREE.MeshBasicMaterial({
-            color: Math.random() < 0.5 ? 0xff6600 : 0xffff00,
-            transparent: true,
-            opacity: 1
-        });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.copy(position);
-        scene.add(mesh);
-
-        const velocity = new THREE.Vector3(
-            (Math.random() - 0.5) * 20,
-            (Math.random() - 0.5) * 20,
-            (Math.random() - 0.5) * 20
-        );
-
-        particles.push({
-            mesh,
-            velocity,
-            life: 1.0
-        });
-    }
-}
-
-function updateParticles(dt) {
-    for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.mesh.position.add(p.velocity.clone().multiplyScalar(dt));
-        p.life -= dt * 2;
-        p.mesh.material.opacity = Math.max(0, p.life);
-
-        if (p.life <= 0) {
-            scene.remove(p.mesh);
-            particles.splice(i, 1);
-        }
-    }
-}
-
-// ============================================================================
-// COLLISION DETECTION
-// ============================================================================
-
-function detectCollisions() {
-    collisions = [];
-
-    // Clear old collision lines
-    scene.children.filter(c => c.userData.collision).forEach(c => scene.remove(c));
-
-    // Reset satellite colors
-    satellites.forEach(s => s.mesh.material.color.setHex(0xffffff));
-
-    // Check all satellite-object pairs
-    const allObjects = [...satellites, ...debris];
-    const thresholdScene = collisionThreshold * 0.01;  // convert km to scene units
-
-    for (let i = 0; i < satellites.length; i++) {
-        for (let j = 0; j < allObjects.length; j++) {
-            if (i === j && allObjects[j].type === 'sat') continue;
-
-            const obj1 = satellites[i];
-            const obj2 = allObjects[j];
-            const dist = obj1.mesh.position.distanceTo(obj2.mesh.position);
-
-            // Collision warning if within threshold
-            if (dist < thresholdScene) {
-                const distKm = dist / 0.01;  // convert scene units to km
-
-                collisions.push({
-                    obj1,
-                    obj2,
-                    dist: distKm
-                });
-
-                // ACTUAL COLLISION - create explosion!
-                if (distKm < 5 && !obj1.exploded && !obj2.exploded) {
-                    const midPoint = obj1.mesh.position.clone().add(obj2.mesh.position).multiplyScalar(0.5);
-                    createExplosion(midPoint);
-                    obj1.exploded = true;
-                    obj2.exploded = true;
-                }
-
-                // Mark satellite RED for collision warning
-                obj1.mesh.material.color.setHex(0xff0000);
-
-                // Draw bright red line between objects
-                const points = [obj1.mesh.position.clone(), obj2.mesh.position.clone()];
-                const geo = new THREE.BufferGeometry().setFromPoints(points);
-                const mat = new THREE.LineBasicMaterial({
-                    color: 0xff0000,
-                    linewidth: 3,
-                    transparent: true,
-                    opacity: 0.8
-                });
-                const line = new THREE.Line(geo, mat);
-                line.userData.collision = true;
-                scene.add(line);
-            }
-        }
-    }
-
-    updateAlerts();
-}
-
-// ============================================================================
-// DANGER ZONE VISUALIZATION
-// ============================================================================
-
-function createDangerZone() {
-    if (dangerZoneMesh) {
-        scene.remove(dangerZoneMesh);
-    }
-
-    const radius = collisionThreshold * 0.01;
-    const geo = new THREE.SphereGeometry(radius, 32, 32);
-    const mat = new THREE.MeshBasicMaterial({
-        color: 0xff0000,
-        transparent: true,
-        opacity: 0.05,
-        wireframe: true
-    });
-    dangerZoneMesh = new THREE.Mesh(geo, mat);
-    dangerZoneMesh.visible = showDangerZone;
-    scene.add(dangerZoneMesh);
-}
-
-function toggleDangerZone() {
-    showDangerZone = !showDangerZone;
-    if (dangerZoneMesh) {
-        dangerZoneMesh.visible = showDangerZone;
-    }
-}
-
-function toggleTrails() {
-    showTrails = !showTrails;
-    satellites.forEach(s => {
-        if (s.trailLine) {
-            s.trailLine.visible = showTrails;
-        }
-    });
-}
-
-function updateAlerts() {
-    const alertsDiv = document.getElementById('alerts');
-    alertsDiv.innerHTML = '';
-
-    if (collisions.length === 0) {
-        alertsDiv.innerHTML = '<div class="no-alerts">No active threats</div>';
-    } else {
-        // Show top 15 collisions
-        collisions.slice(0, 15).forEach(col => {
-            const div = document.createElement('div');
-            div.className = 'alert-item';
-            div.textContent = `WARNING: ${col.dist.toFixed(1)} km separation`;
-            alertsDiv.appendChild(div);
-        });
-    }
-}
-
-// ============================================================================
-// USER INTERFACE UPDATES
-// ============================================================================
-
-function updateUI() {
-    document.getElementById('sat-count').textContent = satellites.length;
-    document.getElementById('deb-count').textContent = debris.length;
-    document.getElementById('col-count').textContent = collisions.length;
-    document.getElementById('total-count').textContent = satellites.length + debris.length;
-}
-
-function updateTime() {
-    const hours = Math.floor(time / 3600);
-    const mins = Math.floor((time % 3600) / 60);
-    const secs = Math.floor(time % 60);
-    document.getElementById('time').textContent =
-        String(hours).padStart(2, '0') + ':' +
-        String(mins).padStart(2, '0') + ':' +
-        String(secs).padStart(2, '0');
-}
-
-function updatePlanetInfo() {
-    const planetData = PLANETS[currentPlanet];
-
-    // Calculate surface gravity: g = GM/r^2
-    const r = planetData.radius * 1000;  // meters
-    const g = (G * planetData.mass) / (r * r);
-
-    document.getElementById('planet-mass').textContent = planetData.mass.toExponential(3) + ' kg';
-    document.getElementById('planet-radius').textContent = planetData.radius.toFixed(1) + ' km';
-    document.getElementById('planet-gravity').textContent = g.toFixed(2) + ' m/s²';
-}
-
-function updatePhysicsCalculations() {
-    const planetData = PLANETS[currentPlanet];
-
-    // Calculate for average altitude
-    const avgAlt = (altMin + altMax) / 2;
-    const r = (planetData.radius + avgAlt) * 1000;  // meters
-
-    // Orbital velocity: v = sqrt(GM/r)
-    const velocity = Math.sqrt((G * planetData.mass) / r) / 1000;  // km/s
-
-    // Orbital period: T = 2π * sqrt(r^3 / GM)
-    const period = (2 * Math.PI * Math.sqrt(Math.pow(r, 3) / (G * planetData.mass))) / 60;  // minutes
-
-    // Escape velocity: v_esc = sqrt(2GM/r)
-    const escapeVel = Math.sqrt((2 * G * planetData.mass) / r) / 1000;  // km/s
-
-    document.getElementById('calc-velocity').textContent = velocity.toFixed(2) + ' km/s';
-    document.getElementById('calc-period').textContent = period.toFixed(1) + ' min';
-    document.getElementById('calc-escape').textContent = escapeVel.toFixed(2) + ' km/s';
-}
-
-// ============================================================================
-// CONTROL HANDLERS
-// ============================================================================
-
-function setupControls() {
-    // START button
-    document.getElementById('btn-start').addEventListener('click', () => {
-        running = true;
-        document.getElementById('status').textContent = 'RUNNING';
-        document.getElementById('status').style.color = '#00ff00';
-    });
-
-    // PAUSE button
-    document.getElementById('btn-pause').addEventListener('click', () => {
-        running = false;
-        document.getElementById('status').textContent = 'PAUSED';
-        document.getElementById('status').style.color = '#f59e0b';
-    });
-
-    // RESET button
-    document.getElementById('btn-reset').addEventListener('click', () => {
-        running = false;
-        time = 0;
-        createObjects();
-        document.getElementById('status').textContent = 'RESET';
-        document.getElementById('status').style.color = '#dc2626';
-    });
-
-    // Planet selector
-    document.getElementById('planet-select').addEventListener('change', (e) => {
-        currentPlanet = e.target.value;
-        createPlanet();
-        updatePlanetInfo();
-        updatePhysicsCalculations();
-        if (!running) createObjects();
-    });
-
-    // Satellite count slider
-    document.getElementById('sat-slider').addEventListener('input', (e) => {
-        document.getElementById('sat-val').textContent = e.target.value;
-    });
-    document.getElementById('sat-slider').addEventListener('change', () => {
-        if (!running) createObjects();
-    });
-
-    // Debris count slider
-    document.getElementById('deb-slider').addEventListener('input', (e) => {
-        document.getElementById('deb-val').textContent = e.target.value;
-    });
-    document.getElementById('deb-slider').addEventListener('change', () => {
-        if (!running) createObjects();
-    });
-
-    // Altitude min slider
-    document.getElementById('alt-min-slider').addEventListener('input', (e) => {
-        altMin = parseInt(e.target.value);
-        document.getElementById('alt-min-val').textContent = altMin;
-        updatePhysicsCalculations();
-    });
-    document.getElementById('alt-min-slider').addEventListener('change', () => {
-        if (!running) createObjects();
-    });
-
-    // Altitude max slider
-    document.getElementById('alt-max-slider').addEventListener('input', (e) => {
-        altMax = parseInt(e.target.value);
-        document.getElementById('alt-max-val').textContent = altMax;
-        updatePhysicsCalculations();
-    });
-    document.getElementById('alt-max-slider').addEventListener('change', () => {
-        if (!running) createObjects();
-    });
-
-    // Inclination range slider
-    document.getElementById('incl-slider').addEventListener('input', (e) => {
-        inclinationRange = parseInt(e.target.value);
-        document.getElementById('incl-val').textContent = inclinationRange;
-    });
-    document.getElementById('incl-slider').addEventListener('change', () => {
-        if (!running) createObjects();
-    });
-
-    // Eccentricity slider
-    document.getElementById('ecc-slider').addEventListener('input', (e) => {
-        eccentricity = parseFloat(e.target.value);
-        document.getElementById('ecc-val').textContent = eccentricity.toFixed(2);
-    });
-    document.getElementById('ecc-slider').addEventListener('change', () => {
-        if (!running) createObjects();
-    });
-
-    // Collision threshold slider
-    document.getElementById('thresh-slider').addEventListener('input', (e) => {
-        collisionThreshold = parseInt(e.target.value);
-        document.getElementById('thresh-val').textContent = collisionThreshold;
-        createDangerZone(); // Update danger zone size
-    });
-
-    // Prediction window slider
-    document.getElementById('pred-slider').addEventListener('input', (e) => {
-        predictionWindow = parseInt(e.target.value);
-        document.getElementById('pred-val').textContent = predictionWindow;
-    });
-
-    // Speed slider
-    document.getElementById('speed-slider').addEventListener('input', (e) => {
-        speed = parseFloat(e.target.value);
-        document.getElementById('speed-val').textContent = speed.toFixed(1) + 'x';
-    });
-
-    // View preset buttons
-    document.getElementById('view-1').addEventListener('click', () => {
-        camera.position.set(200, 100, 200);
-        controls.target.set(0, 0, 0);
-        controls.update();
-    });
-
-    document.getElementById('view-2').addEventListener('click', () => {
-        camera.position.set(400, 250, 400);
-        controls.target.set(0, 0, 0);
-        controls.update();
-    });
-
-    document.getElementById('view-3').addEventListener('click', () => {
-        camera.position.set(800, 600, 800);
-        controls.target.set(0, 0, 0);
-        controls.update();
-    });
-
-    // Feature toggle buttons
-    const trailsBtn = document.getElementById('toggle-trails');
-    if (trailsBtn) {
-        trailsBtn.addEventListener('click', () => {
-            toggleTrails();
-            trailsBtn.textContent = showTrails ? 'TRAILS: ON' : 'TRAILS: OFF';
-            trailsBtn.style.background = showTrails ? '#2563eb' : '#1a1a1a';
-        });
-    }
-
-    const dangerBtn = document.getElementById('toggle-danger');
-    if (dangerBtn) {
-        dangerBtn.addEventListener('click', () => {
-            toggleDangerZone();
-            dangerBtn.textContent = showDangerZone ? 'DANGER: ON' : 'DANGER: OFF';
-            dangerBtn.style.background = showDangerZone ? '#dc2626' : '#1a1a1a';
-        });
-    }
-
-    // Preset scenario buttons
-    const presets = ['crowded', 'debris', 'geosync', 'leo'];
-    presets.forEach(preset => {
-        const btn = document.getElementById(`preset-${preset}`);
-        if (btn) {
-            btn.addEventListener('click', () => loadPreset(preset));
-        }
-    });
-}
-
-// ============================================================================
-// ANIMATION LOOP
-// ============================================================================
-
-function animate() {
-    requestAnimationFrame(animate);
-
-    if (running) {
-        const dt = 0.016 * speed;  // time delta adjusted by speed
-        time += dt;
-
-        // Rotate planet slowly
-        planetMesh.rotation.y += 0.0002 * speed;
-
-        // Update all satellites
-        satellites.forEach(s => {
-            s.angle += s.angularVel * dt;
-            updatePosition(s);
-        });
-
-        // Update all debris
-        debris.forEach(d => {
-            d.angle += d.angularVel * dt;
-            updatePosition(d);
-        });
-
-        // Update particles
-        updateParticles(dt);
-
-        // Run collision detection every 10 frames for performance
-        if (Math.floor(time * 60) % 10 === 0) {
-            detectCollisions();
-        }
-
-        updateTime();
-        updateUI();
-    }
-
-    controls.update();
-    renderer.render(scene, camera);
-}
-
-// ============================================================================
-// PRESET SCENARIOS
-// ============================================================================
-
-function loadPreset(name) {
-    running = false;
-    document.getElementById('status').textContent = 'LOADING PRESET';
-
-    switch(name) {
-        case 'crowded':
-            document.getElementById('sat-slider').value = 120;
-            document.getElementById('deb-slider').value = 200;
-            document.getElementById('alt-min-slider').value = 400;
-            document.getElementById('alt-max-slider').value = 2000;
-            document.getElementById('thresh-slider').value = 1500;
-            break;
-        case 'debris':
-            document.getElementById('sat-slider').value = 30;
-            document.getElementById('deb-slider').value = 300;
-            document.getElementById('alt-min-slider').value = 200;
-            document.getElementById('alt-max-slider').value = 5000;
-            document.getElementById('thresh-slider').value = 2000;
-            break;
-        case 'geosync':
-            document.getElementById('sat-slider').value = 80;
-            document.getElementById('deb-slider').value = 20;
-            document.getElementById('alt-min-slider').value = 35000;
-            document.getElementById('alt-max-slider').value = 36000;
-            document.getElementById('thresh-slider').value = 500;
-            document.getElementById('ecc-slider').value = 0;
-            break;
-        case 'leo':
-            document.getElementById('sat-slider').value = 100;
-            document.getElementById('deb-slider').value = 150;
-            document.getElementById('alt-min-slider').value = 400;
-            document.getElementById('alt-max-slider').value = 1200;
-            document.getElementById('thresh-slider').value = 800;
-            break;
-    }
-
-    // Trigger change events to update values
-    document.getElementById('sat-slider').dispatchEvent(new Event('input'));
-    document.getElementById('deb-slider').dispatchEvent(new Event('input'));
-    document.getElementById('alt-min-slider').dispatchEvent(new Event('input'));
-    document.getElementById('alt-max-slider').dispatchEvent(new Event('input'));
-    document.getElementById('thresh-slider').dispatchEvent(new Event('input'));
-    if (document.getElementById('ecc-slider').value !== undefined) {
-        document.getElementById('ecc-slider').dispatchEvent(new Event('input'));
-    }
-
-    createObjects();
-    document.getElementById('status').textContent = 'READY';
-}
-
-// ============================================================================
-// START APPLICATION
-// ============================================================================
-
-// Init will be called by the welcome screen after transition
-// window.addEventListener('DOMContentLoaded', init);

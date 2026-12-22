@@ -1,273 +1,50 @@
-<!DOCTYPE html>
+﻿<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title>Orbital Collision Engine - Multi-Planetary System</title>
-    <meta name="description" content="Advanced multi-planetary orbital collision prediction and simulation system with real-time physics calculations. Explore Earth, Mars, Venus, Jupiter, and Moon orbital mechanics.">
-    <meta name="keywords" content="orbital mechanics, space simulation, collision prediction, planetary physics, satellite tracking, debris simulation">
-    <meta name="author" content="Orbital Collision Engine">
-
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="Orbital Collision Engine - Multi-Planetary System">
-    <meta property="og:description" content="Advanced orbital mechanics simulation and collision prediction system with real-time physics calculations">
-    <meta property="og:site_name" content="Orbital Collision Engine">
-
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Orbital Collision Engine">
-    <meta name="twitter:description" content="Advanced multi-planetary orbital collision prediction and simulation system">
-
-    <meta name="theme-color" content="#000000">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Orbital Collision — a spaceflight and orbital mechanics game.">
+<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css">
+<script defer src="game.js"></script>
 </head>
 <body>
-    <div id="welcome-screen" class="welcome-screen">
-        <div class="welcome-content">
-            <div class="welcome-greeting">Welcome</div>
-            <h1 class="welcome-title">Orbital Collision Engine</h1>
-            <p class="welcome-subtitle">A real-time simulation system for tracking satellites and predicting orbital collisions across planetary bodies.</p>
-            <div class="feature-list">
-                <div class="feature-item">Real-time satellite trajectory simulation</div>
-                <div class="feature-item">Predictive collision detection</div>
-                <div class="feature-item">Multi-planetary orbital mechanics</div>
-            </div>
-            <button id="enter-btn" class="enter-btn">Enter</button>
-            <div class="welcome-footer">Press enter or wait to continue</div>
-        </div>
-        <div class="stars-background"></div>
-    </div>
-
-    <div id="main-app" class="main-app hidden">
-    <div class="top-bar">
-        <div class="logo">MULTI-PLANETARY ORBITAL COLLISION SYSTEM</div>
-        <div class="status">
-            <span>STATUS:</span>
-            <span id="status" class="status-value">READY</span>
-        </div>
-        <div class="time" id="time">00:00:00</div>
-    </div>
-
-    <div class="main-layout">
-        <div class="canvas-section">
-            <canvas id="canvas"></canvas>
-            <div class="view-info">
-                <button class="view-btn" id="view-1">CLOSE</button>
-                <button class="view-btn" id="view-2">NORMAL</button>
-                <button class="view-btn" id="view-3">FAR</button>
-            </div>
-        </div>
-
-        <div class="controls-section">
-            <div class="panel">
-                <div class="panel-title">SIMULATION CONTROL</div>
-                <button class="big-btn start" id="btn-start">START</button>
-                <button class="big-btn pause" id="btn-pause">PAUSE</button>
-                <button class="big-btn reset" id="btn-reset">RESET</button>
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">VISUAL FEATURES</div>
-                <button class="feature-btn" id="toggle-trails">TRAILS: ON</button>
-                <button class="feature-btn" id="toggle-danger">DANGER: OFF</button>
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">QUICK SCENARIOS</div>
-                <button class="preset-btn" id="preset-crowded">Crowded LEO</button>
-                <button class="preset-btn" id="preset-debris">Debris Field</button>
-                <button class="preset-btn" id="preset-geosync">Geosync Belt</button>
-                <button class="preset-btn" id="preset-leo">LEO Swarm</button>
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">PLANETARY BODY</div>
-                <select id="planet-select" class="planet-dropdown">
-                    <option value="earth">Earth</option>
-                    <option value="mars">Mars</option>
-                    <option value="venus">Venus</option>
-                    <option value="jupiter">Jupiter</option>
-                    <option value="moon">Moon</option>
-                </select>
-                <div class="planet-info">
-                    <div class="info-row">
-                        <span>Mass:</span>
-                        <span id="planet-mass">5.972e24 kg</span>
-                    </div>
-                    <div class="info-row">
-                        <span>Radius:</span>
-                        <span id="planet-radius">6371 km</span>
-                    </div>
-                    <div class="info-row">
-                        <span>g (surface):</span>
-                        <span id="planet-gravity">9.81 m/s²</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">OBJECT COUNT</div>
-                <div class="stat">
-                    <span>Satellites:</span>
-                    <span id="sat-count">0</span>
-                </div>
-                <div class="stat">
-                    <span>Debris:</span>
-                    <span id="deb-count">0</span>
-                </div>
-                <div class="stat alert">
-                    <span>Collisions:</span>
-                    <span id="col-count">0</span>
-                </div>
-                <div class="stat">
-                    <span>Total Objects:</span>
-                    <span id="total-count">0</span>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">ORBITAL MECHANICS</div>
-                <div class="math-formula">
-                    <div class="formula-label">Orbital Velocity</div>
-                    <div class="formula-text">v = √(GM/r)</div>
-                    <div class="formula-value" id="calc-velocity">7.67 km/s</div>
-                </div>
-                <div class="math-formula">
-                    <div class="formula-label">Orbital Period</div>
-                    <div class="formula-text">T = 2π√(r³/GM)</div>
-                    <div class="formula-value" id="calc-period">92.5 min</div>
-                </div>
-                <div class="math-formula">
-                    <div class="formula-label">Escape Velocity</div>
-                    <div class="formula-text">v_esc = √(2GM/r)</div>
-                    <div class="formula-value" id="calc-escape">11.2 km/s</div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">OBJECT POPULATION</div>
-                <label>Satellites: <span id="sat-val">50</span></label>
-                <input type="range" id="sat-slider" min="10" max="150" value="50">
-                <label>Debris: <span id="deb-val">80</span></label>
-                <input type="range" id="deb-slider" min="0" max="300" value="80">
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">ORBITAL PARAMETERS</div>
-                <label>Min Altitude (km): <span id="alt-min-val">400</span></label>
-                <input type="range" id="alt-min-slider" min="200" max="5000" step="100" value="400">
-                <label>Max Altitude (km): <span id="alt-max-val">30000</span></label>
-                <input type="range" id="alt-max-slider" min="1000" max="50000" step="1000" value="30000">
-                <label>Inclination Range (°): <span id="incl-val">180</span></label>
-                <input type="range" id="incl-slider" min="0" max="180" step="10" value="180">
-                <label>Eccentricity: <span id="ecc-val">0.00</span></label>
-                <input type="range" id="ecc-slider" min="0" max="0.5" step="0.01" value="0">
-            </div>
-
-            <div class="panel">
-                <div class="panel-title">COLLISION DETECTION</div>
-                <label>Threshold (km): <span id="thresh-val">3000</span></label>
-                <input type="range" id="thresh-slider" min="500" max="10000" step="500" value="3000">
-                <label>Prediction Window (min): <span id="pred-val">5</span></label>
-                <input type="range" id="pred-slider" min="1" max="30" value="5">
-                <label>Simulation Speed: <span id="speed-val">1.0x</span></label>
-                <input type="range" id="speed-slider" min="0.1" max="10" step="0.1" value="1">
-            </div>
-
-            <div class="panel alerts-panel">
-                <div class="panel-title">COLLISION WARNINGS</div>
-                <div id="alerts" class="alerts-list">
-                    <div class="no-alerts">No active threats</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    </div>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script src="main.js"></script>
-    <script>
-        const welcomeScreen = document.getElementById('welcome-screen');
-        const mainApp = document.getElementById('main-app');
-        const enterBtn = document.getElementById('enter-btn');
-        let appStarted = false;
-
-        function startApp() {
-            if (appStarted) return;
-            appStarted = true;
-
-            welcomeScreen.classList.add('fade-out');
-            setTimeout(() => {
-                welcomeScreen.style.display = 'none';
-                mainApp.classList.remove('hidden');
-                mainApp.classList.add('fade-in');
-
-                if (typeof init === 'function') {
-                    init();
-                }
-
-                setTimeout(() => {
-                    if (typeof renderer !== 'undefined' && typeof camera !== 'undefined') {
-                        const container = document.querySelector('.canvas-section');
-                        camera.aspect = container.clientWidth / container.clientHeight;
-                        camera.updateProjectionMatrix();
-                        renderer.setSize(container.clientWidth, container.clientHeight);
-                    }
-                }, 100);
-            }, 800);
-        }
-
-        enterBtn.addEventListener('click', startApp);
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !welcomeScreen.classList.contains('fade-out')) {
-                startApp();
-            }
-        });
-
-        setTimeout(() => {
-            if (!appStarted) {
-                startApp();
-            }
-        }, 8000);
-
-        const starsContainer = document.querySelector('.stars-background');
-        for (let i = 0; i < 120; i++) {
-            const star = document.createElement('div');
-            star.className = 'star';
-            star.style.left = Math.random() * 100 + '%';
-            star.style.top = Math.random() * 100 + '%';
-            star.style.animationDelay = Math.random() * 3 + 's';
-
-            const size = Math.random() > 0.9 ? 2 : 1;
-            star.style.width = size + 'px';
-            star.style.height = size + 'px';
-            star.style.opacity = 0.3 + Math.random() * 0.5;
-
-            starsContainer.appendChild(star);
-        }
-
-        function createShootingStar() {
-            const shootingStar = document.createElement('div');
-            shootingStar.className = 'shooting-star';
-            shootingStar.style.left = Math.random() * 80 + '%';
-            shootingStar.style.top = Math.random() * 40 + '%';
-            starsContainer.appendChild(shootingStar);
-
-            setTimeout(() => {
-                shootingStar.remove();
-            }, 1500);
-        }
-
-        setInterval(() => {
-            if (Math.random() > 0.5) {
-                createShootingStar();
-            }
-        }, 6000);
-    </script>
-</body>
+<div id="space-preview" aria-hidden="true"></div><div id="universe" aria-label="Interactive 3D solar system"></div>
+<div class="vignette" aria-hidden="true"></div><div id="transition-curtain" aria-hidden="true"></div>
+<header id="header"><a class="identity" href="#" id="home-link"><span class="emblem" aria-hidden="true"></span><span>ORBITAL<br><small>COLLISION</small></span></a><nav><button data-panel="about">The engine</button><button data-panel="demo">Demo</button><button data-panel="waitlist">Waitlist</button></nav></header>
+<main id="menu" aria-label="Main menu">
+<section class="simulation-heading" aria-label="Live simulation"><span class="simulation-dot"></span><div><h2>Planetary collision</h2><p id="sim-status">Gravitational approach</p></div></section>
+<div id="planet-a" class="body-label body-a"><span></span> Planet A <small>5.97 × 10²⁴ kg</small></div>
+<div id="planet-b" class="body-label body-b"><span></span> Planet B <small>3.20 × 10²⁴ kg</small></div>
+<aside class="math-panel" aria-label="Live gravitational calculations">
+  <div class="math-heading"><h2>Newtonian gravity</h2><span>Time ×850</span><button id="math-toggle" type="button" aria-controls="math-content" aria-expanded="true" aria-label="Collapse gravity panel">−</button></div><div id="math-content">
+  <div class="equation"><span>F = </span><span class="fraction"><span>G m₁ m₂</span><span>r²</span></span><span class="equation-divider"></span><span>a = F / m</span></div>
+  <p class="math-description">Gravitational force increases as the distance between the planets decreases.</p>
+  <dl class="physics-readouts"><div><dt>Center-to-center distance</dt><dd id="sim-distance">42,000 km</dd></div><div><dt>Gravitational force</dt><dd id="sim-force">—</dd></div><div><dt>Relative velocity</dt><dd id="sim-speed">—</dd></div><div><dt>Predicted contact</dt><dd id="sim-time">—</dd></div></dl>
+  <div class="math-footer"><span><i></i> Predicted trajectory</span><button id="sim-pause" type="button" aria-pressed="false">Pause</button><button id="sim-replay" type="button">Replay ↻</button></div>
+</div></aside>
+<div class="view-controls" aria-label="3D camera controls"><span>Drag to orbit · Right-drag to pan · Scroll to zoom · R to reset</span><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="reset-view" type="button" aria-label="Reset camera view" title="Reset view">↺</button></div><div class="menu-content"><h1>Orbital<br>Collision</h1><div class="menu-actions"><button class="play" id="play"><span class="triangle"></span> Play Beta <span class="arrow">↗</span></button><button class="secondary" data-panel="waitlist">Join the waitlist <span>→</span></button></div><p class="release">Full game · Available in two weeks</p></div>
+</main>
+<section id="hud" hidden aria-label="Flight instruments">
+<div class="hud-top"><div class="mission"><span class="indicator"></span><div><small>RESCUE MISSION</small><strong id="mission-status">Locate the stranded vessel</strong></div></div><button id="exit-game" class="instrument">Exit to menu</button></div>
+<div id="target-marker"><span>◇</span><small>RESCUE</small></div><div class="reticle" aria-hidden="true">+</div>
+<div class="flight-bottom"><div class="readout"><small>VELOCITY</small><strong id="velocity">0.0 <span>m/s</span></strong><small>TARGET DISTANCE</small><strong id="distance">0 <span>m</span></strong></div><div class="controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Maneuver</span><span><kbd>SPACE</kbd> Thrust</span><span>Mouse / drag to look</span><span><kbd>R</kbd> Restart</span></div><button id="restart" class="instrument">Restart mission</button></div>
+<div id="flight-warning" role="status"></div>
+<div id="touch-controls" aria-label="Touch flight controls"><div class="touch-pad"><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div><button data-key="Space">Thrust</button></div>
+</section>
+<div id="panel-backdrop" hidden>
+<section class="panel" id="about" hidden><button class="close" aria-label="Close">×</button><h2>The engine</h2><p>Orbital Collision is an interactive 3D space simulation built with C++ and OpenGL. Explore planetary orbits, Newtonian gravity, spacecraft trajectories and procedurally generated space. The homepage models mutual gravity between two planets and predicts their collision using numerical integration.</p><p>The browser beta puts you in command of a rescue craft in a small solar system.</p><p class="asset-credit">Planetary imagery adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0).</p><button class="play panel-play">Play Beta <span>↗</span></button></section>
+<section class="panel" id="demo" hidden><button class="close" aria-label="Close">×</button><h2>Gameplay demo</h2><div id="demo-video"><p>Take a cinematic flight through the beta solar system.</p></div><button class="secondary" id="tour-start">Watch live flythrough <span>→</span></button><button class="play panel-play">Experience the beta <span>↗</span></button></section>
+<section class="panel" id="waitlist" hidden><button class="close" aria-label="Close">×</button><h2>Join the waitlist</h2><p>Get notified when the full C++ / OpenGL game launches in two weeks.</p><form id="waitlist-form"><label for="email">Email address</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com"><button class="play" type="submit">Join waitlist <span>→</span></button></form><p id="waitlist-status" role="status"></p></section>
+</div>
+<div id="tour" hidden><button class="instrument" id="tour-exit">Exit flythrough</button></div>
+<section id="result" class="result" hidden><div class="panel"><h2 id="result-title"></h2><p id="result-detail"></p><button id="try-again" class="play">Restart mission <span>↗</span></button><button id="result-menu" class="secondary">Main menu</button></div></section>
+<p id="loading" role="status">Loading solar system…</p><aside id="compatibility" hidden aria-live="polite"><p id="compatibility-message"></p><button id="retry-webgl" type="button" hidden>Retry 3D rendering</button></aside>
+<script>addEventListener("pointermove",function(event){document.documentElement.style.setProperty("--space-x",((event.clientX/innerWidth-.5)*-24)+"px");document.documentElement.style.setProperty("--space-y",((event.clientY/innerHeight-.5)*-18)+"px");});</script></body>
 </html>
+
+
+
+
+
+
+
+

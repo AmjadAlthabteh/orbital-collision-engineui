@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Orbital Collision — a spaceflight and orbital mechanics game.">
-<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=collision-20261222">
-<script defer src="game.js?v=collision-20261222"></script>
+<title>Orbital Collision</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=waitlist-20261222">
+<script defer src="game.js?v=waitlist-email-20261222"></script>
 </head>
 <body>
 <div id="space-preview" aria-hidden="true"></div><div id="universe" aria-label="Interactive 3D solar system"></div>
@@ -33,7 +33,24 @@
 <div id="panel-backdrop" hidden>
 <section class="panel" id="about" hidden><button class="close" aria-label="Close">×</button><h2>The engine</h2><p>Orbital Collision is an interactive 3D space simulation built with C++ and OpenGL. Explore planetary orbits, Newtonian gravity, spacecraft trajectories and procedurally generated space. The homepage models mutual gravity between two planets and predicts their collision using numerical integration.</p><p>The browser beta puts you in command of a rescue craft in a small solar system.</p><p class="asset-credit">Planetary imagery adapted from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0).</p><button class="play panel-play">Play Beta <span>↗</span></button></section>
 <section class="panel" id="demo" hidden><button class="close" aria-label="Close">×</button><h2>Gameplay demo</h2><div id="demo-video"><p>Take a cinematic flight through the beta solar system.</p></div><button class="secondary" id="tour-start">Watch live flythrough <span>→</span></button><button class="play panel-play">Experience the beta <span>↗</span></button></section>
-<section class="panel" id="waitlist" hidden><button class="close" aria-label="Close">×</button><h2>Join the waitlist</h2><p>Get notified when the full C++ / OpenGL game launches in two weeks.</p><form id="waitlist-form"><label for="email">Email address</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com"><button class="play" type="submit">Join waitlist <span>→</span></button></form><p id="waitlist-status" role="status"></p></section>
+<section class="panel" id="waitlist" hidden>
+  <button class="close" aria-label="Close">?</button>
+  <h2>Join the waitlist</h2>
+  <p>Get notified when the full Orbital Collision game launches.</p>
+  <form id="waitlist-form" action="https://formsubmit.co/amjadsalthabteh@gmail.com" method="POST">
+    <input type="hidden" name="_subject" value="New Orbital Collision waitlist signup">
+    <input type="hidden" name="_template" value="table">
+    <input type="hidden" name="_autoresponse" value="Thanks for joining the Orbital Collision waitlist! You are on the list for release updates. Follow the launch at https://www.orbitalcollision.dev/">
+    <input type="hidden" name="_next" value="https://www.orbitalcollision.dev/waitlist-thanks.html">
+    <input type="text" name="_honey" hidden tabindex="-1" autocomplete="off">
+    <label for="waitlist-email">Email address</label>
+    <input id="waitlist-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com">
+    <label for="waitlist-phone">Phone number</label>
+    <input id="waitlist-phone" type="tel" name="phone" required minlength="7" maxlength="25" autocomplete="tel" placeholder="+1 555 123 4567">
+    <p class="waitlist-consent">By joining, you agree to receive email updates about Orbital Collision. Your submission is processed by FormSubmit.</p>
+    <button class="play" type="submit">Join waitlist <span>?</span></button>
+  </form>
+</section>
 </div>
 <div id="tour" hidden><button class="instrument" id="tour-exit">Exit flythrough</button></div>
 <section id="result" class="result" hidden><div class="panel"><h2 id="result-title"></h2><p id="result-detail"></p><button id="try-again" class="play">Restart mission <span>↗</span></button><button id="result-menu" class="secondary">Main menu</button></div></section>

@@ -1,9 +1,9 @@
-﻿import { THREE, createUniverse, createRenderer } from "./scene.js";
+import { THREE, createUniverse, createRenderer } from "./scene.js";
 import { createShowcase } from "./showcase.js";
 import { loadTextures } from "./materials.js";
 import { createFallback } from "./fallback.js";
 
-const config={demoUrl:"",waitlistUrl:""};
+const config={demoUrl:""};
 const id=name=>document.getElementById(name);
 const keys=new Set();
 const pointer=new THREE.Vector2();
@@ -33,17 +33,15 @@ if(config.demoUrl){
   const video=document.createElement("video");video.src=config.demoUrl;video.controls=true;video.playsInline=true;
   id("demo-video").replaceChildren(video);
 }
-id("waitlist-form").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const status=id("waitlist-status");
-  if(!config.waitlistUrl){status.textContent="Waitlist registration will open once the launch service is connected.";return;}
-  const button=event.currentTarget.querySelector("button");button.disabled=true;
-  try{
-    const response=await fetch(config.waitlistUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:id("email").value.trim()})});
-    if(!response.ok)throw new Error("Registration failed");
-    status.textContent="You're on the waitlist!";id("email").value="";
-  }catch{status.textContent="Registration failed. Please try again.";}
-  finally{button.disabled=false;}
+const waitlistPhone=id("waitlist-phone");
+waitlistPhone.addEventListener("input",()=>waitlistPhone.setCustomValidity(""));
+id("waitlist-form").addEventListener("submit",event=>{
+  const digits=waitlistPhone.value.replace(/\D/g,"");
+  if(digits.length<7||digits.length>15){
+    event.preventDefault();
+    waitlistPhone.setCustomValidity("Enter a valid phone number with 7 to 15 digits.");
+    waitlistPhone.reportValidity();
+  }
 });
 id("math-toggle").addEventListener("click",()=>{
   const button=id("math-toggle"),content=id("math-content"),collapsed=!content.hidden;
